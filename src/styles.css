@@ -1,0 +1,419 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+
+:root {
+  color: #e2e8f0;
+  background: #020617;
+  font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+.page {
+  min-height: 100vh;
+  background: radial-gradient(circle at 20% 20%, rgba(56, 189, 248, 0.12), transparent 30%),
+    radial-gradient(circle at 80% 10%, rgba(168, 85, 247, 0.12), transparent 28%),
+    #020617;
+  color: #e2e8f0;
+  padding: 32px 32px 64px;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.hero {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 24px;
+}
+
+.eyebrow {
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #38bdf8;
+  font-size: 12px;
+  margin: 0 0 8px 0;
+}
+
+h1 {
+  margin: 0 0 8px 0;
+  font-size: clamp(32px, 6vw, 48px);
+}
+
+.sub {
+  margin: 0 0 16px 0;
+  color: #94a3b8;
+  max-width: 720px;
+  line-height: 1.5;
+}
+
+.actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.prompt {
+  flex: 1;
+  min-width: 320px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  color: #e2e8f0;
+}
+
+button {
+  padding: 12px 16px;
+  border-radius: 12px;
+  border: none;
+  background: linear-gradient(120deg, #22d3ee, #a855f7);
+  color: #0b1224;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.ghost {
+  background: rgba(255, 255, 255, 0.08);
+  color: #e2e8f0;
+}
+
+.pill {
+  padding: 12px 16px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  color: #cbd5f5;
+}
+
+.content {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 20px;
+}
+
+@media (min-width: 900px) {
+  .content {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.panel {
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(2, 6, 23, 0.75);
+  border-radius: 18px;
+  padding: 18px;
+  box-shadow: 0 20px 80px rgba(0, 0, 0, 0.35);
+}
+
+.panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.tag {
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #94a3b8;
+  font-size: 12px;
+}
+
+.script {
+  white-space: pre-wrap;
+  margin: 0;
+  color: #cbd5e1;
+  font-size: 14px;
+  line-height: 1.6;
+  background: rgba(255, 255, 255, 0.02);
+  padding: 12px;
+  border-radius: 12px;
+  min-height: 160px;
+}
+
+.player-shell {
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #0b1120;
+  aspect-ratio: 16 / 9;
+  width: 100%;
+  min-height: 400px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.player-shell > div {
+  width: 100%;
+  height: auto;
+}
+
+.error {
+  color: #fca5a5;
+  margin: 8px 0 0 0;
+}
+
+/* 配置面板样式 */
+.config-panel {
+  grid-column: 1 / -1;
+  max-height: 350px;
+  overflow-y: auto;
+}
+
+.config-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 16px;
+}
+
+.config-item label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+  color: #94a3b8;
+}
+
+.config-item input[type='range'] {
+  width: 100%;
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.1);
+  outline: none;
+  -webkit-appearance: none;
+}
+
+.config-item input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: linear-gradient(120deg, #22d3ee, #a855f7);
+  cursor: pointer;
+}
+
+.config-item input[type='range']::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: linear-gradient(120deg, #22d3ee, #a855f7);
+  cursor: pointer;
+  border: none;
+}
+
+.config-item input[type='color'] {
+  width: 100%;
+  height: 40px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: transparent;
+  cursor: pointer;
+}
+
+.config-item span {
+  font-size: 12px;
+  color: #38bdf8;
+  font-weight: 600;
+}
+
+.checkbox-label {
+  flex-direction: row !important;
+  align-items: center;
+  gap: 8px !important;
+  cursor: pointer;
+}
+
+.checkbox-label input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  cursor: pointer;
+}
+
+.ghost-sm {
+  padding: 6px 12px;
+  font-size: 13px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #94a3b8;
+}
+
+.show-config-btn {
+  margin-bottom: 16px;
+  width: 100%;
+  background: rgba(255, 255, 255, 0.04);
+  color: #94a3b8;
+  border: 1px dashed rgba(255, 255, 255, 0.1);
+}
+
+/* 场景面板样式 */
+.scenes-panel {
+  max-height: 500px;
+  overflow-y: auto;
+}
+
+@media (min-width: 900px) {
+  .scenes-panel {
+    grid-column: 1;
+  }
+
+  .player-panel {
+    grid-column: 2;
+    grid-row: 2 / 4;
+  }
+}
+
+/* 播放器面板样式 */
+.player-panel {
+  grid-column: 1 / -1;
+  min-height: 500px;
+}
+
+/* 全屏模式 */
+.content-fullscreen {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: #020617;
+  z-index: 1000;
+  padding: 0;
+  margin: 0;
+}
+
+.panel-fullscreen {
+  width: 100vw;
+  height: 100vh;
+  border: none;
+  border-radius: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.player-shell-fullscreen {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #000;
+}
+
+.player-shell-fullscreen > div {
+  width: 100% !important;
+  height: 100% !important;
+  max-width: 100vw;
+  max-height: calc(100vh - 60px);
+}
+
+/* 图片面板样式 */
+.images-panel {
+  grid-column: 1 / -1;
+  max-height: 600px;
+  overflow-y: auto;
+}
+
+.image-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 16px;
+  padding: 4px;
+}
+
+.image-card {
+  position: relative;
+  border-radius: 12px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  transition: all 0.3s ease;
+  cursor: pointer;
+  aspect-ratio: 1;
+}
+
+.image-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 12px 40px rgba(56, 189, 248, 0.25);
+  border-color: rgba(56, 189, 248, 0.3);
+}
+
+.image-card img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.image-overlay {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: linear-gradient(to top, rgba(2, 6, 23, 0.95), transparent);
+  padding: 16px 12px 12px 12px;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.image-card:hover .image-overlay {
+  opacity: 1;
+}
+
+.image-overlay p {
+  margin: 0;
+  font-size: 13px;
+  color: #cbd5e1;
+  line-height: 1.4;
+}
+
+/* 响应式调整 */
+@media (min-width: 1400px) {
+  .content {
+    grid-template-columns: 380px 1fr;
+  }
+
+  .config-panel {
+    grid-column: 1 / -1;
+  }
+
+  .player-panel {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    min-height: 600px;
+  }
+
+  .scenes-panel {
+    grid-column: 1;
+  }
+
+  .images-panel {
+    grid-column: 1 / -1;
+  }
+
+  .player-shell {
+    min-height: 500px;
+  }
+
+  .player-shell > div {
+    max-width: 100%;
+    max-height: 100%;
+  }
+}
