@@ -1,4 +1,4 @@
-import {useMemo, useState} from 'react';
+import {useEffect, useMemo, useRef, useState} from 'react';
 import {Player} from '@remotion/player';
 import {MathTeachingComposition, type MathTeachingProps} from './composition/MathTeachingComposition';
 import {callGeminiMath, callGeminiTTS, callGeminiImage, type MathBrainResult} from './services/api';
@@ -6,6 +6,25 @@ import {calcDurationFrames} from './utils/timeline';
 import {DEFAULT_MATH_CONFIG, type MathTeachingConfig, type MathProblem} from './types/math';
 
 type PipelineStage = 'idle' | 'brain' | 'tts' | 'image' | 'ready' | 'error';
+type DownloadStage = 'idle' | 'preparing' | 'bundling' | 'rendering' | 'downloading' | 'error';
+
+const RENDER_SERVER = 'http://localhost:3001';
+
+async function blobUrlToBase64(url: string): Promise<{base64: string; mimeType: string}> {
+  const res = await fetch(url);
+  const blob = await res.blob();
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = reader.result as string;
+      const [header, base64] = dataUrl.split(',');
+      const mimeType = header.match(/:(.*?);/)?.[1] ?? 'audio/mpeg';
+      resolve({base64, mimeType});
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
+}
 
 export default function MathApp() {
   const [prompt, setPrompt] = useState('生成一道一年级加法题：小明有 3 个苹果，妈妈又给了他 2 个，一共有几个？');
@@ -19,6 +38,25 @@ export default function MathApp() {
   const [showConfig, setShowConfig] = useState(true);
   const [enableAIImages, setEnableAIImages] = useState(false);
   const [generatedImage, setGeneratedImage] = useState<{prompt: string; url: string} | null>(null);
+  const [downloadStage, setDownloadStage] = useState<DownloadStage>('idle');
+  const [downloadProgress, setDownloadProgress] = useState(0);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
+  const [, setDownloadDetail] = useState<string>('');
+  const [downloadElapsed, setDownloadElapsed] = useState(0);
+  const downloadStartRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (downloadStage === 'idle' || downloadStage === 'error') {
+      downloadStartRef.current = null;
+      setDownloadElapsed(0);
+      return;
+    }
+    if (!downloadStartRef.current) downloadStartRef.current = Date.now();
+    const id = setInterval(() => {
+      setDownloadElapsed(Math.round((Date.now() - downloadStartRef.current!) / 1000));
+    }, 500);
+    return () => clearInterval(id);
+  }, [downloadStage]);
 
   const isBusy = stage !== 'idle' && stage !== 'ready' && stage !== 'error';
 
@@ -77,6 +115,73 @@ export default function MathApp() {
       console.error('生成过程出错:', err);
       setStage('error');
       setError(err?.message ?? '生成失败');
+    }
+  };
+
+  const handleDownload = async () => {
+    if (!compositionProps) return;
+    setDownloadStage('preparing');
+    setDownloadError(null);
+    try {
+      let audioBase64: string | undefined;
+      let audioMimeType: string | undefined;
+      if (audioUrl?.startsWith('blob:')) {
+        const result = await blobUrlToBase64(audioUrl);
+        audioBase64 = result.base64;
+        audioMimeType = result.mimeType;
+      }
+
+      const startRes = await fetch(`${RENDER_SERVER}/api/render/start`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          compositionId: 'math-teaching',
+          inputProps: {...compositionProps, audioUrl: undefined},
+          audioBase64,
+          audioMimeType,
+        }),
+      }).catch(() => {
+        throw new Error('无法连接渲染服务器，请先运行 npm run dev:render');
+      });
+
+      if (!startRes.ok) throw new Error(`渲染服务器错误: ${startRes.status}`);
+      const {jobId} = await startRes.json();
+
+      setDownloadStage('bundling');
+      await new Promise<void>((resolve, reject) => {
+        const sse = new EventSource(`${RENDER_SERVER}/api/render/stream/${jobId}`);
+        sse.onmessage = (e) => {
+          const data = JSON.parse(e.data);
+          if (data.status === 'bundling') {
+            if (data.detail) setDownloadDetail(data.detail);
+          } else if (data.status === 'rendering') {
+            setDownloadStage('rendering');
+            setDownloadProgress(data.progress ?? 0);
+          } else if (data.status === 'done') {
+            sse.close();
+            resolve();
+          } else if (data.status === 'error') {
+            sse.close();
+            reject(new Error(data.error));
+          }
+        };
+        sse.onerror = () => {
+          sse.close();
+          reject(new Error('进度流连接中断'));
+        };
+      });
+
+      setDownloadStage('downloading');
+      const link = document.createElement('a');
+      link.href = `${RENDER_SERVER}/api/render/file/${jobId}`;
+      link.download = 'video.mp4';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      setTimeout(() => setDownloadStage('idle'), 2000);
+    } catch (err: any) {
+      setDownloadStage('error');
+      setDownloadError(err.message);
     }
   };
 
@@ -280,13 +385,30 @@ export default function MathApp() {
         <section className={isFullscreen ? 'panel-fullscreen' : 'panel player-panel'}>
           <div className="panel-header">
             <h3>🎥 视频预览</h3>
-            <div style={{display: 'flex', gap: '8px', alignItems: 'center'}}>
+            <div style={{display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap'}}>
               <span className="tag">1920x1080 · 30fps</span>
+              {stage === 'ready' && compositionProps && (
+                <button
+                  className="ghost-sm"
+                  onClick={handleDownload}
+                  disabled={downloadStage !== 'idle' && downloadStage !== 'error'}
+                >
+                  {downloadStage === 'idle' && '⬇️ 下载 MP4'}
+                  {downloadStage === 'preparing' && '准备中...'}
+                  {downloadStage === 'bundling' && `加载合成中 (${downloadElapsed}s)`}
+                  {downloadStage === 'rendering' && `渲染 ${downloadProgress}% (${downloadElapsed}s)`}
+                  {downloadStage === 'downloading' && '下载中...'}
+                  {downloadStage === 'error' && '⬇️ 重试下载'}
+                </button>
+              )}
               <button className="ghost-sm" onClick={() => setIsFullscreen(!isFullscreen)}>
                 {isFullscreen ? '🗗 退出全屏' : '⛶ 全屏'}
               </button>
             </div>
           </div>
+          {downloadError && (
+            <p style={{margin: '0 0 8px', fontSize: '12px', color: '#f87171'}}>⚠️ {downloadError}</p>
+          )}
           <div className={isFullscreen ? 'player-shell-fullscreen' : 'player-shell'}>
             {compositionProps ? (
               <Player

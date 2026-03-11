@@ -1,5 +1,8 @@
 import OpenAI from 'openai';
 import type {MathProblem} from '../types/math';
+import type {ERPVideoData} from '../types/erp';
+import type {ProductVideoData} from '../types/product';
+import type {TeachingVideoData} from '../types/teaching';
 
 const DASHSCOPE_API_KEY = import.meta.env.VITE_DASHSCOPE_API_KEY;
 
@@ -419,6 +422,288 @@ export async function callGeminiMath(prompt: string): Promise<MathBrainResult> {
   }
 
   console.log('数学题目解析成功:', parsed);
+  return parsed;
+}
+
+/**
+ * 调用 Qwen 生成 ERP 视频数据
+ */
+export async function callGeminiERP(prompt: string): Promise<ERPVideoData> {
+  ensureKey();
+
+  const systemPrompt = `你是数字酋长ERP平台的视频编导。数字酋长（datacaciques.com）是跨境电商ERP平台，支持Amazon、eBay、Walmart、速卖通、AliExpress、Mercado、Shopify、TikTok、Lazada、Shopee等平台，核心功能包括多平台商品刊登、订单履约追踪、库存同步、销售数据看板。
+
+根据用户输入生成宣传视频数据脚本，输出 JSON：
+{
+  "tagline": "视频主标语（15字内，突出平台核心价值）",
+  "platforms": ["从以下选3-6个：Amazon/eBay/Walmart/速卖通/AliExpress/Mercado/Shopify/TikTok/Lazada/Shopee"],
+  "listings": {
+    "count": "刊登商品数字符串（如\\\"15,234\\\"）",
+    "highlight": "刊登亮点（如\\\"刊登效率提升 50%\\\"）"
+  },
+  "orders": {
+    "todayCount": "今日发货数字符串（如\\\"1,280\\\"）",
+    "flow": ["履约4步骤，如[\\\"接单\\\",\\\"备货\\\",\\\"发货\\\",\\\"签收\\\"]"]
+  },
+  "metrics": [
+    {"label":"月度 GMV","value":"数值字符串（纯数字，如\\\"1500000\\\"）","unit":"¥","growth":"+28%"},
+    {"label":"在售 SKU","value":"数值字符串","growth":"+12%"},
+    {"label":"今日发货","value":"数值字符串","growth":"+35%"}
+  ],
+  "chartData": [12个月相对数值，体现增长趋势，范围50-300，数组长度必须为12],
+  "cta": "行动号召文案（10字内）",
+  "ttsText": "完整语音旁白（150-250字，流畅自然，适合TTS朗读，介绍平台功能和优势）"
+}
+
+只输出 JSON，不要其他内容。`;
+
+  const response = await fetch('/api/dashscope/compatible-mode/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${DASHSCOPE_API_KEY}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      model: 'qwen-plus',
+      messages: [
+        {role: 'system', content: systemPrompt},
+        {role: 'user', content: prompt},
+      ],
+      stream: false,
+    }),
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(`ERP Brain API 请求失败: ${response.status} ${errorText}`);
+  }
+
+  const result = await response.json();
+  const fullContent = result.choices?.[0]?.message?.content;
+  if (!fullContent) throw new Error('未获得 ERP 视频数据');
+
+  let jsonStr = fullContent.trim();
+  if (jsonStr.startsWith('```json')) {
+    jsonStr = jsonStr.replace(/^```json\s*/, '').replace(/```\s*$/, '');
+  } else if (jsonStr.startsWith('```')) {
+    jsonStr = jsonStr.replace(/^```\s*/, '').replace(/```\s*$/, '');
+  }
+
+  let parsed: ERPVideoData;
+  try {
+    parsed = JSON.parse(jsonStr);
+  } catch (err) {
+    throw new Error('ERP 数据解析失败：' + (err as Error).message + '\n原文：' + jsonStr);
+  }
+
+  if (!parsed.tagline || !parsed.platforms || !parsed.metrics || !parsed.ttsText) {
+    throw new Error('ERP 数据字段缺失，需要 tagline/platforms/metrics/ttsText');
+  }
+
+  if (!Array.isArray(parsed.chartData) || parsed.chartData.length !== 12) {
+    parsed.chartData = [80, 95, 110, 130, 125, 150, 170, 190, 210, 230, 260, 300];
+  }
+
+  console.log('ERP 数据解析成功:', parsed);
+  return parsed;
+}
+
+/**
+ * 调用 Qwen 生成商品介绍视频数据
+ */
+export async function callGeminiProduct(prompt: string): Promise<ProductVideoData> {
+  ensureKey();
+
+  const systemPrompt = `你是顶尖电商直播带货视频编导。根据用户输入的商品描述，生成极具感染力的商品视频文案数据。
+视频需要营造"痛点共鸣 → 产品登场 → 卖点轰炸 → 信任背书 → 紧迫促单"的情绪链路。
+
+输出 JSON 格式：
+{
+  "name": "商品名称（10字内）",
+  "tagline": "商品主标语（15字内，直击核心卖点）",
+  "painPoint": "痛点共鸣文案（如\\\"还在为洗杯子烦恼？\\\"，15字内，设问形式引发共鸣）",
+  "price": "现价（如\\\"¥299\\\"，如用户未提及可合理编造）",
+  "originalPrice": "原价/划线价（如\\\"¥599\\\"，要高于现价，制造价格锚定）",
+  "discount": "折扣标签（如\\\"限时5折\\\"\\\"今日特惠\\\"，6字内）",
+  "brand": "品牌名（如用户未提及可不填，设为null）",
+  "features": [
+    {
+      "icon": "emoji图标（1个，生动形象）",
+      "title": "卖点标题（6字内）",
+      "desc": "卖点说明（20字内，具体数据化，有说服力）"
+    }
+  ],
+  "specs": [
+    {"label": "规格名称", "value": "规格值"}
+  ],
+  "soldCount": "已售数量（如\\\"128,000\\\"，要有说服力的大数字）",
+  "rating": "用户评分（如\\\"4.9\\\"，4.5-5.0之间）",
+  "stockLeft": "剩余库存（如\\\"38\\\"，营造稀缺感，建议50以内）",
+  "cta": "行动号召文案（6字内，如\\\"立即抢购\\\"\\\"马上下单\\\"，要有紧迫感）",
+  "ttsText": "语音旁白（150-250字，带货主播风格，情绪递进：开场抛痛点→引出产品→卖点逐一击破→社会证明→限时紧迫→号召行动）"
+}
+
+要求：
+- painPoint 必须生成，用设问句引发观众共鸣
+- features 生成 3-5 条，每条要用数据说话（如"12小时持久保温"而非"保温效果好"）
+- specs 生成 3-6 条产品规格（如有明确信息），否则返回空数组[]
+- soldCount/rating/stockLeft 必须生成，用于信任背书和稀缺营销
+- ttsText 要极具感染力，像李佳琦/薇娅的直播话术，口语化、有节奏感
+- originalPrice 应为 price 的 1.5-3 倍，制造"超值"感知
+- 只输出 JSON，不要其他内容`;
+
+  const response = await fetch('/api/dashscope/compatible-mode/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${DASHSCOPE_API_KEY}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      model: 'qwen-plus',
+      messages: [
+        {role: 'system', content: systemPrompt},
+        {role: 'user', content: prompt},
+      ],
+      stream: false,
+    }),
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(`商品 Brain API 请求失败: ${response.status} ${errorText}`);
+  }
+
+  const result = await response.json();
+  const fullContent = result.choices?.[0]?.message?.content;
+  if (!fullContent) throw new Error('未获得商品数据');
+
+  let jsonStr = fullContent.trim();
+  if (jsonStr.startsWith('```json')) {
+    jsonStr = jsonStr.replace(/^```json\s*/, '').replace(/```\s*$/, '');
+  } else if (jsonStr.startsWith('```')) {
+    jsonStr = jsonStr.replace(/^```\s*/, '').replace(/```\s*$/, '');
+  }
+
+  let parsed: ProductVideoData;
+  try {
+    parsed = JSON.parse(jsonStr);
+  } catch (err) {
+    throw new Error('商品数据解析失败：' + (err as Error).message + '\n原文：' + jsonStr);
+  }
+
+  if (!parsed.name || !parsed.features || !parsed.ttsText) {
+    throw new Error('商品数据字段缺失，需要 name/features/ttsText');
+  }
+
+  // 补全可选字段
+  parsed.specs = parsed.specs ?? [];
+  parsed.painPoint = parsed.painPoint || `还在为选择${parsed.name}而犹豫？`;
+  parsed.soldCount = parsed.soldCount || '10,000';
+  parsed.rating = parsed.rating || '4.8';
+  parsed.stockLeft = parsed.stockLeft || '50';
+
+  console.log('商品数据解析成功:', parsed);
+  return parsed;
+}
+
+/**
+ * 调用 Qwen 生成中专教学视频内容
+ */
+export async function callGeminiTeaching(prompt: string): Promise<TeachingVideoData> {
+  ensureKey();
+
+  const systemPrompt = `你是中等职业学校（中专）的教学视频编导。根据用户输入的课程主题和任务描述，生成结构化的教学视频脚本。
+适用于任何中专课程（电子技术、PLC编程、机械制图、计算机应用等）。
+
+输出 JSON 格式：
+{
+  "courseTitle": "课程标题（如：电路原理图绘制）",
+  "subject": "学科名称（如：电子技术基础）",
+  "tasks": [
+    {
+      "title": "任务标题（如：放置原理图的元件）",
+      "taskNumber": 1,
+      "pageRef": "教材页码（如 p.133，可选，没有则不填）",
+      "objectives": ["学习目标1", "学习目标2"],
+      "steps": [
+        {
+          "title": "步骤标题（6-10字）",
+          "content": "详细操作说明（30-60字，具体到菜单路径、工具名称、快捷键等）",
+          "tips": "注意事项或技巧（可选，20字内）",
+          "keyTerms": ["关键术语1", "关键术语2"]
+        }
+      ],
+      "summary": "任务小结（20字内，可选）"
+    }
+  ],
+  "ttsText": "完整的教学旁白文本，适合语音朗读，语速适中，语气亲切专业，200-400字"
+}
+
+要求：
+- 生成 3-5 个任务（章节），每个任务包含 2-5 个操作步骤
+- 步骤要具体、可操作（包含软件菜单路径、工具名称、快捷键等）
+- 适合中专学生的语言水平，通俗易懂
+- ttsText 要覆盖所有任务的核心内容，自然流畅，适合 TTS 朗读
+- 每个任务至少有 2 个学习目标
+- 只输出 JSON，不要其他内容`;
+
+  console.log('调用 Teaching Brain API...');
+
+  const response = await fetch('/api/dashscope/compatible-mode/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${DASHSCOPE_API_KEY}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      model: 'qwen-plus',
+      messages: [
+        {role: 'system', content: systemPrompt},
+        {role: 'user', content: prompt},
+      ],
+      stream: false,
+    }),
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(`Teaching Brain API 请求失败: ${response.status} ${errorText}`);
+  }
+
+  const result = await response.json();
+  const fullContent = result.choices?.[0]?.message?.content;
+  if (!fullContent) throw new Error('未获得教学内容');
+
+  let jsonStr = fullContent.trim();
+  if (jsonStr.startsWith('```json')) {
+    jsonStr = jsonStr.replace(/^```json\s*/, '').replace(/```\s*$/, '');
+  } else if (jsonStr.startsWith('```')) {
+    jsonStr = jsonStr.replace(/^```\s*/, '').replace(/```\s*$/, '');
+  }
+
+  let parsed: TeachingVideoData;
+  try {
+    parsed = JSON.parse(jsonStr);
+  } catch (err) {
+    throw new Error('教学内容解析失败：' + (err as Error).message + '\n原文：' + jsonStr);
+  }
+
+  if (!parsed.courseTitle || !parsed.tasks || !parsed.ttsText) {
+    throw new Error('教学数据字段缺失，需要 courseTitle/tasks/ttsText');
+  }
+
+  if (!Array.isArray(parsed.tasks) || parsed.tasks.length === 0) {
+    throw new Error('tasks 必须是非空数组');
+  }
+
+  // 补全 taskNumber
+  parsed.tasks.forEach((task, i) => {
+    task.taskNumber = task.taskNumber || i + 1;
+    task.objectives = task.objectives || [];
+    task.steps = task.steps || [];
+  });
+
+  console.log('教学内容解析成功:', parsed);
   return parsed;
 }
 

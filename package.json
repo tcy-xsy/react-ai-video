@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:render": "node scripts/render-server.mjs",
     "build": "vite build",
     "preview": "vite preview",
     "render:demo": "node scripts/render.mjs"
@@ -12,15 +13,16 @@
   "dependencies": {
     "@google/genai": "^0.13.0",
     "@google/generative-ai": "^0.11.0",
-    "@remotion/player": "^4.0.77",
+    "@remotion/player": "^4.0.410",
     "openai": "^6.16.0",
     "prism-react-renderer": "^2.3.1",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
-    "remotion": "^4.0.77"
+    "remotion": "^4.0.410"
   },
   "devDependencies": {
-    "@remotion/renderer": "^4.0.77",
+    "@remotion/bundler": "^4.0.410",
+    "@remotion/renderer": "^4.0.410",
     "@types/react": "^18.2.46",
     "@types/react-dom": "^18.2.18",
     "@vitejs/plugin-react": "^4.2.1",

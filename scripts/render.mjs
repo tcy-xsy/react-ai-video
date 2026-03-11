@@ -1,7 +1,33 @@
-
 import path from 'node:path';
 import os from 'node:os';
-import {bundle, getCompositions, renderMedia} from '@remotion/renderer';
+import fs from 'node:fs';
+import { execSync } from 'node:child_process';
+import {bundle} from '@remotion/bundler';
+import {getCompositions, renderMedia} from '@remotion/renderer';
+
+// 自动查找本地 Chrome 浏览器，避免从网络下载
+function findChrome() {
+  const candidates = [
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/Applications/Chromium.app/Contents/MacOS/Chromium',
+    '/usr/bin/google-chrome',
+    '/usr/bin/google-chrome-stable',
+    '/usr/bin/chromium-browser',
+    '/usr/bin/chromium',
+  ];
+  for (const p of candidates) {
+    if (fs.existsSync(p)) return p;
+  }
+  try {
+    return execSync('which google-chrome || which chromium', { encoding: 'utf8' }).trim();
+  } catch {}
+  return null;
+}
+
+const CHROME_PATH = findChrome();
+if (CHROME_PATH) {
+  console.log(`[Browser] 使用本地浏览器: ${CHROME_PATH}`);
+}
 
 const entry = path.join(process.cwd(), 'src', 'remotion', 'Root.tsx');
 const outDir = path.join(os.tmpdir(), 'remotion-bundle');
@@ -27,7 +53,11 @@ async function main() {
   const bundled = await bundle({entryPoint: entry, outDir, enableCaching: true});
 
   console.log('Fetching compositions...');
-  const comps = await getCompositions(bundled, {inputProps});
+  const comps = await getCompositions(bundled, {
+    inputProps,
+    timeoutInMilliseconds: 60000,
+    ...(CHROME_PATH ? { browserExecutable: CHROME_PATH } : {}),
+  });
   const composition = comps.find((c) => c.id === 'tech-share');
   if (!composition) {
     throw new Error('Composition "tech-share" not found. Check src/remotion/Root.tsx');
@@ -40,6 +70,8 @@ async function main() {
     codec: 'h264',
     outputLocation: outPath,
     inputProps,
+    timeoutInMilliseconds: 60000,
+    ...(CHROME_PATH ? { browserExecutable: CHROME_PATH } : {}),
   });
   console.log('Done:', outPath);
 }
